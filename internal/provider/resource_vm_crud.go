@@ -457,6 +457,13 @@ func readDisks(have []vmconfig.Disk, prior []diskModel, importing bool) []diskMo
 	return out
 }
 
+// isNativeVLAN tells the tag ProxCenter writes on a vDC NIC sent without a
+// VLAN (tag=1, the native VLAN of a shared bridge) from a VLAN set by hand: it
+// reads as the unset value the configuration holds, not as a drift.
+func isNativeVLAN(have int64, prior types.Int64) bool {
+	return have == 1 && prior.IsNull()
+}
+
 func readNICs(have []vmconfig.NIC, prior []networkModel, importing bool) []networkModel {
 	priorBySlot := map[string]networkModel{}
 	for i, p := range prior {
@@ -469,11 +476,12 @@ func readNICs(have []vmconfig.NIC, prior []networkModel, importing bool) []netwo
 	toModel := func(n vmconfig.NIC) networkModel {
 		m := networkModel{Slot: types.StringValue(n.Slot), Bridge: types.StringValue(n.Bridge), Model: types.StringValue(n.Model),
 			MACAddress: optionalString(n.MAC), VLAN: types.Int64Null(), Firewall: types.BoolValue(n.Firewall != nil && *n.Firewall)}
-		if n.VLAN != nil {
+		p, described := priorBySlot[n.Slot]
+		if n.VLAN != nil && !(described && !importing && isNativeVLAN(*n.VLAN, p.VLAN)) {
 			m.VLAN = types.Int64Value(*n.VLAN)
 		}
 		// The same MAC written in another case is the user's value.
-		if p, ok := priorBySlot[n.Slot]; ok && !p.MACAddress.IsUnknown() && strings.EqualFold(p.MACAddress.ValueString(), n.MAC) {
+		if described && !p.MACAddress.IsUnknown() && strings.EqualFold(p.MACAddress.ValueString(), n.MAC) {
 			m.MACAddress = p.MACAddress
 		}
 		return m

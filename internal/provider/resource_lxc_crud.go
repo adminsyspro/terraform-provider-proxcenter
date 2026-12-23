@@ -344,10 +344,11 @@ func readCTNICs(have []vmconfig.CTNIC, prior []ctNetworkModel, importing bool) [
 		m := ctNetworkModel{Slot: types.StringValue(n.Slot), Name: types.StringValue(n.Name), Bridge: types.StringValue(n.Bridge),
 			VLAN: types.Int64Null(), IP: optionalString(n.IP), Gateway: optionalString(n.Gateway),
 			Firewall: types.BoolValue(n.Firewall != nil && *n.Firewall), MACAddress: optionalString(n.MAC)}
-		if n.VLAN != nil {
+		p, described := priorBySlot[n.Slot]
+		if n.VLAN != nil && !(described && !importing && isNativeVLAN(*n.VLAN, p.VLAN)) {
 			m.VLAN = types.Int64Value(*n.VLAN)
 		}
-		if p, ok := priorBySlot[n.Slot]; ok && !p.MACAddress.IsUnknown() && strings.EqualFold(p.MACAddress.ValueString(), n.MAC) {
+		if described && !p.MACAddress.IsUnknown() && strings.EqualFold(p.MACAddress.ValueString(), n.MAC) {
 			m.MACAddress = p.MACAddress
 		}
 		return m
