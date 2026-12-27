@@ -477,7 +477,7 @@ func readNICs(have []vmconfig.NIC, prior []networkModel, importing bool) []netwo
 		m := networkModel{Slot: types.StringValue(n.Slot), Bridge: types.StringValue(n.Bridge), Model: types.StringValue(n.Model),
 			MACAddress: optionalString(n.MAC), VLAN: types.Int64Null(), Firewall: types.BoolValue(n.Firewall != nil && *n.Firewall)}
 		p, described := priorBySlot[n.Slot]
-		if n.VLAN != nil && !(described && !importing && isNativeVLAN(*n.VLAN, p.VLAN)) {
+		if n.VLAN != nil && (!described || importing || !isNativeVLAN(*n.VLAN, p.VLAN)) {
 			m.VLAN = types.Int64Value(*n.VLAN)
 		}
 		// The same MAC written in another case is the user's value.

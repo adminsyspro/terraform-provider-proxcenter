@@ -345,7 +345,7 @@ func readCTNICs(have []vmconfig.CTNIC, prior []ctNetworkModel, importing bool) [
 			VLAN: types.Int64Null(), IP: optionalString(n.IP), Gateway: optionalString(n.Gateway),
 			Firewall: types.BoolValue(n.Firewall != nil && *n.Firewall), MACAddress: optionalString(n.MAC)}
 		p, described := priorBySlot[n.Slot]
-		if n.VLAN != nil && !(described && !importing && isNativeVLAN(*n.VLAN, p.VLAN)) {
+		if n.VLAN != nil && (!described || importing || !isNativeVLAN(*n.VLAN, p.VLAN)) {
 			m.VLAN = types.Int64Value(*n.VLAN)
 		}
 		if described && !p.MACAddress.IsUnknown() && strings.EqualFold(p.MACAddress.ValueString(), n.MAC) {
