@@ -100,3 +100,14 @@ func TestWaitTaskHonoursContext(t *testing.T) {
 		t.Fatal("cancelled context ignored")
 	}
 }
+
+// Proxmox ends a task that succeeded with remarks on "WARNINGS: n", such as
+// the creation of a container whose systemd asks for nesting.
+func TestWaitTaskWarningsAreASuccess(t *testing.T) {
+	srv := taskServer(t, []string{`{"status":"stopped","exitstatus":"WARNINGS: 1","failureReason":"WARNINGS: 1"}`}, nil)
+	c := newTestClient(t, srv.URL)
+	recordSleeps(c)
+	if err := c.WaitTask(context.Background(), "conn1", "pve2", upid); err != nil {
+		t.Fatal(err)
+	}
+}

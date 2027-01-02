@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"time"
 )
 
@@ -22,7 +23,11 @@ const (
 	taskMaxWait   = 5 * time.Second
 )
 
-// WaitTask polls a Proxmox task until it stops; nil when it ended OK.
+// taskSucceeded matches the exit statuses Proxmox itself counts as a success:
+// a task with warnings did its work.
+var taskSucceeded = regexp.MustCompile(`^(OK|WARNINGS: \d+)$`)
+
+// WaitTask polls a Proxmox task until it stops; nil when it succeeded.
 func (c *Client) WaitTask(ctx context.Context, conn, node, upid string) error {
 	path := fmt.Sprintf("/api/v1/tasks/%s/%s/%s", url.PathEscape(conn), url.PathEscape(node), url.PathEscape(upid))
 	query := url.Values{"log": {"0"}}
@@ -36,7 +41,7 @@ func (c *Client) WaitTask(ctx context.Context, conn, node, upid string) error {
 			return fmt.Errorf("reading task %s: %w", upid, err)
 		}
 		if task.Status == "stopped" {
-			if task.ExitStatus == "OK" {
+			if taskSucceeded.MatchString(task.ExitStatus) {
 				return nil
 			}
 			reason := task.FailureReason
